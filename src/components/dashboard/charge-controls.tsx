@@ -6,8 +6,12 @@ import { PairChargerDialog } from './pair-charger-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '../ui/card';
 
-export function ChargeControls() {
-  const [isCharging, setIsCharging] = useState(true);
+type ChargeControlsProps = {
+  isCharging: boolean;
+  onToggleCharging: () => void;
+};
+
+export function ChargeControls({ isCharging, onToggleCharging }: ChargeControlsProps) {
   const [chargerPaired, setChargerPaired] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -25,7 +29,7 @@ export function ChargeControls() {
         
         {chargerPaired ? (
           <div className="flex gap-4">
-            <Button size="lg" onClick={() => setIsCharging(p => !p)} className="w-48 shadow-lg">
+            <Button size="lg" onClick={onToggleCharging} className="w-48 shadow-lg">
               <Power className="mr-2 h-5 w-5" />
               {isCharging ? 'Stop Charging' : 'Start Charging'}
             </Button>

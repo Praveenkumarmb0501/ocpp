@@ -1,3 +1,6 @@
+'use client';
+
+import { useState } from 'react';
 import { ChargeStatus } from '@/components/dashboard/charge-status';
 import { ChargeMetrics } from '@/components/dashboard/charge-metrics';
 import { ChargeControls } from '@/components/dashboard/charge-controls';
@@ -6,6 +9,8 @@ import { Bell } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 export default function DashboardPage() {
+  const [isCharging, setIsCharging] = useState(true);
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex justify-between items-start">
@@ -27,7 +32,7 @@ export default function DashboardPage() {
             <CardDescription>Start, stop, and manage your charging sessions.</CardDescription>
           </CardHeader>
           <CardContent>
-            <ChargeControls />
+            <ChargeControls isCharging={isCharging} onToggleCharging={() => setIsCharging(prev => !prev)} />
           </CardContent>
         </Card>
         
@@ -37,7 +42,7 @@ export default function DashboardPage() {
             <CardDescription>Current battery state of charge.</CardDescription>
           </CardHeader>
           <CardContent>
-            <ChargeStatus />
+            <ChargeStatus isCharging={isCharging} />
           </CardContent>
         </Card>
       </div>

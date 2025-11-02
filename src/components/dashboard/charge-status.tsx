@@ -3,22 +3,43 @@
 import { useState, useEffect } from 'react';
 import { Zap } from 'lucide-react';
 
-export function ChargeStatus() {
+type ChargeStatusProps = {
+  isCharging: boolean;
+};
+
+export function ChargeStatus({ isCharging }: ChargeStatusProps) {
   const [battery, setBattery] = useState(0);
-  const [isCharging, setIsCharging] = useState(true);
 
   useEffect(() => {
-    // Initial animation to a random starting point
-    const randomStart = Math.floor(Math.random() * 40) + 20;
-    setBattery(randomStart);
-
-    let interval: NodeJS.Timeout;
-    if (isCharging) {
-      interval = setInterval(() => {
+    if (!isCharging) {
+      // If we stop charging, we want to stop the battery increase.
+      // We can also have it slowly decrease if we want.
+      return;
+    }
+    // Set a random starting point when charging begins or component mounts
+    if (battery === 0) {
+      const randomStart = Math.floor(Math.random() * 40) + 20;
+      setBattery(randomStart);
+    }
+    
+    const interval = setInterval(() => {
         setBattery(prev => (prev >= 100 ? 100 : prev + 1));
       }, 3000);
-    }
+      
     return () => clearInterval(interval);
+  }, [isCharging, battery]);
+
+  useEffect(() => {
+    // Reset battery if charging stops
+    if(!isCharging) {
+        // You can decide what happens when charging stops. Here it stays at the current level.
+        // If you want it to reset, you could use setBattery(0)
+    } else {
+        // If charging starts and battery is 100 or 0, reset it to a baseline
+        if(battery >= 100 || battery === 0) {
+            setBattery(20);
+        }
+    }
   }, [isCharging]);
 
   const circumference = 2 * Math.PI * 52;
@@ -59,7 +80,7 @@ export function ChargeStatus() {
                 <Zap className="w-6 h-6 text-primary mb-1 animate-pulse" />
             )}
           <span className="text-4xl font-bold text-primary">{battery}%</span>
-          <span className="text-sm text-muted-foreground">{ isCharging && battery < 100 ? 'Charging' : 'Charged'}</span>
+          <span className="text-sm text-muted-foreground">{ isCharging && battery < 100 ? 'Charging' : (battery >= 100 ? 'Charged' : 'Paused')}</span>
         </div>
       </div>
     </div>
