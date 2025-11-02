@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -56,6 +56,7 @@ function LoginForm() {
     useState<ConfirmationResult | null>(null);
   const [otpSent, setOtpSent] = useState(false);
   const [open, setOpen] = useState(false);
+  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
 
   const phoneForm = useForm<z.infer<typeof phoneFormSchema>>({
     resolver: zodResolver(phoneFormSchema),
@@ -69,63 +70,69 @@ function LoginForm() {
 
   useEffect(() => {
     if (!auth) return;
-
-    // Delay initialization to ensure the container is in the DOM
-    // and to avoid issues with React strict mode re-mounting.
-    const timer = setTimeout(() => {
-      if (!document.getElementById('recaptcha-container')) return;
-
-      if (!(window as any).recaptchaVerifier) {
-        (window as any).recaptchaVerifier = new RecaptchaVerifier(
-          auth,
-          'recaptcha-container',
-          {
-            'size': 'invisible',
-            'callback': (response: any) => {
-              // reCAPTCHA solved, allow signInWithPhoneNumber.
-              console.log("reCAPTCHA solved");
-            },
-            'expired-callback': () => {
-              // Response expired. Ask user to solve reCAPTCHA again.
-               console.log("reCAPTCHA expired, please try again");
-            }
-          }
-        );
-        (window as any).recaptchaVerifier.render().catch((error: any) => {
-          console.error("reCAPTCHA render error:", error);
+  
+    // This effect initializes reCAPTCHA and cleans it up.
+    // The ref ensures we don't re-create it on every render.
+    if (!recaptchaVerifierRef.current) {
+      console.log("Initializing reCAPTCHA verifier...");
+      recaptchaVerifierRef.current = new RecaptchaVerifier(auth, 'recaptcha-container', {
+        'size': 'invisible',
+        'callback': () => {
+          console.log("reCAPTCHA solved!");
+        },
+        'expired-callback': () => {
+          console.log("reCAPTCHA expired. Please try again.");
           toast({
             variant: "destructive",
-            title: "Could not render reCAPTCHA",
-            description: "Please refresh the page and try again.",
+            title: "reCAPTCHA Expired",
+            description: "Please try submitting your number again.",
           });
+        }
+      });
+      recaptchaVerifierRef.current.render().catch(error => {
+        console.error("reCAPTCHA render error:", error);
+        toast({
+          variant: "destructive",
+          title: "Could not render reCAPTCHA",
+          description: "Please refresh and try again. This may be a network issue.",
         });
+      });
+    }
+  
+    // Cleanup function to clear the verifier when the component unmounts.
+    return () => {
+      if (recaptchaVerifierRef.current) {
+        console.log("Clearing reCAPTCHA verifier.");
+        recaptchaVerifierRef.current.clear();
+        recaptchaVerifierRef.current = null;
+        // Also clear the container from the DOM to be safe
+        const container = document.getElementById('recaptcha-container');
+        if (container) container.innerHTML = '';
       }
-    }, 500); // 500ms delay might feel long, but it's more robust
-
-    return () => clearTimeout(timer);
+    };
   }, [auth, toast]);
 
   const onPhoneSubmit = async (data: z.infer<typeof phoneFormSchema>) => {
     setIsLoading(true);
-    if (!auth) {
+    if (!auth || !recaptchaVerifierRef.current) {
       toast({
         variant: 'destructive',
         title: 'Authentication service not ready.',
+        description: 'Please wait a moment and try again.'
       });
       setIsLoading(false);
       return;
     }
     try {
-      const appVerifier = (window as any).recaptchaVerifier;
-      if (!appVerifier) {
-        throw new Error("reCAPTCHA verifier not initialized.");
-      }
+      const appVerifier = recaptchaVerifierRef.current;
       const fullPhoneNumber = `${data.country}${data.phone}`;
+      console.log(`Attempting to sign in with phone number: ${fullPhoneNumber}`);
       const result = await signInWithPhoneNumber(
         auth,
         fullPhoneNumber,
         appVerifier
       );
+      console.log('signInWithPhoneNumber successful, confirmation result received.');
       setConfirmationResult(result);
       setOtpSent(true);
       toast({
@@ -142,9 +149,9 @@ function LoginForm() {
           ? 'The phone number is not valid.'
           : (error.message || 'Please check the number and try again.'),
       });
-      // It might be necessary to reset the verifier on error
-      if ((window as any).recaptchaVerifier) {
-        (window as any).recaptchaVerifier.render().catch(console.error);
+       // Reset the verifier on certain errors
+       if (recaptchaVerifierRef.current) {
+        recaptchaVerifierRef.current.render().catch(console.error);
       }
     } finally {
       setIsLoading(false);
@@ -245,7 +252,15 @@ function LoginForm() {
                           </FormControl>
                         </PopoverTrigger>
                         <PopoverContent className="w-[350px] p-0">
-                           <Command>
+                           <Command
+                             onValueChange={(value) => {
+                               const selectedCountry = countries.find(c => c.name.toLowerCase() === value.toLowerCase());
+                               if (selectedCountry) {
+                                  phoneForm.setValue("country", selectedCountry.code);
+                               }
+                               setOpen(false);
+                             }}
+                           >
                             <CommandInput placeholder="Search country..." />
                             <CommandEmpty>No country found.</CommandEmpty>
                             <CommandGroup className="max-h-[200px] overflow-y-auto">
@@ -253,10 +268,6 @@ function LoginForm() {
                                 <CommandItem
                                   value={country.name}
                                   key={country.code}
-                                  onSelect={() => {
-                                    phoneForm.setValue("country", country.code);
-                                    setOpen(false);
-                                  }}
                                 >
                                   <Check
                                     className={cn(
@@ -373,11 +384,4 @@ export default function LoginPage() {
       {isClient ? <LoginForm /> : <Card className="w-full max-w-md h-[580px] animate-pulse" />}
     </div>
   );
-}
-
-declare global {
-  interface Window {
-    recaptchaVerifier: RecaptchaVerifier;
-    confirmationResult: ConfirmationResult;
-  }
 }
