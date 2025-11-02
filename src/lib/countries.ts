@@ -1,5 +1,4 @@
 export const countries = [
-  { name: 'United States', code: '+1', iso: 'US' },
   { name: 'United Kingdom', code: '+44', iso: 'GB' },
   { name: 'India', code: '+91', iso: 'IN' },
   { name: 'Afghanistan', code: '+93', iso: 'AF' },

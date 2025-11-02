@@ -59,7 +59,7 @@ function LoginForm() {
 
   const phoneForm = useForm<z.infer<typeof phoneFormSchema>>({
     resolver: zodResolver(phoneFormSchema),
-    defaultValues: { phone: '', country: '+1' },
+    defaultValues: { phone: '', country: '+91' },
   });
 
   const otpForm = useForm<z.infer<typeof otpFormSchema>>({
