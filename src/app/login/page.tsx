@@ -167,6 +167,8 @@ function LoginForm() {
     }
   };
 
+  const selectedCountryCode = phoneForm.watch('country');
+
   return (
     <Card className="w-full max-w-md">
       <CardHeader className="text-center">
@@ -215,13 +217,7 @@ function LoginForm() {
                           </FormControl>
                         </PopoverTrigger>
                         <PopoverContent className="w-[350px] p-0">
-                          <Command onValueChange={(value) => {
-                                const selectedCountry = countries.find(c => c.name.toLowerCase() === value.toLowerCase());
-                                if (selectedCountry) {
-                                  phoneForm.setValue("country", selectedCountry.code);
-                                }
-                                setOpen(false);
-                            }}>
+                          <Command>
                             <CommandInput placeholder="Search country..." />
                             <CommandEmpty>No country found.</CommandEmpty>
                             <CommandGroup className="max-h-[200px] overflow-y-auto">
@@ -229,6 +225,13 @@ function LoginForm() {
                                 <CommandItem
                                   value={country.name}
                                   key={country.code}
+                                  onSelect={(currentValue) => {
+                                    const selectedCountry = countries.find(c => c.name.toLowerCase() === currentValue);
+                                    if (selectedCountry) {
+                                      phoneForm.setValue("country", selectedCountry.code);
+                                    }
+                                    setOpen(false);
+                                  }}
                                 >
                                   <Check
                                     className={cn(
@@ -257,10 +260,14 @@ function LoginForm() {
                     <FormLabel>Phone Number</FormLabel>
                     <FormControl>
                        <div className="flex items-center gap-2">
+                        <div className="flex h-10 items-center rounded-md border border-input bg-background px-3">
+                          <span className="text-sm text-muted-foreground">{selectedCountryCode}</span>
+                        </div>
                         <Input
                           type="tel"
                           placeholder="123 456 7890"
                           {...field}
+                          className="flex-1"
                         />
                       </div>
                     </FormControl>
