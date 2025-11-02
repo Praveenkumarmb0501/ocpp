@@ -19,14 +19,14 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { Logo } from '@/components/icons/logo';
-import { useAuth } from '@/firebase';
+import { useAuth, useUser } from '@/firebase';
 import { initiateAnonymousSignIn } from '@/firebase/non-blocking-login';
 import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
 import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
 
 const phoneFormSchema = z.object({
-  phone: z.string().min(10, { message: "Please enter a valid phone number." }),
+  phone: z.string().min(10, { message: "Please enter a valid phone number, including country code (e.g., +1...)." }),
 });
 
 const otpFormSchema = z.object({
@@ -53,16 +53,33 @@ function LoginForm() {
 
   useEffect(() => {
     if (!auth) return;
-    window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-      'size': 'invisible',
-      'callback': (response: any) => {
-        // reCAPTCHA solved, allow signInWithPhoneNumber.
-      }
+
+    // Ensure we don't create multiple verifiers
+    if (!window.recaptchaVerifier) {
+      window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+        'size': 'invisible',
+        'callback': (response: any) => {
+          // reCAPTCHA solved, allow signInWithPhoneNumber.
+          // This callback is usually for auto-verification.
+        }
+      });
+    }
+    
+    // Render the reCAPTCHA verifier if it's not already rendered
+    // This is crucial for the invisible reCAPTCHA to work properly on first load.
+    window.recaptchaVerifier.render().catch((error) => {
+        console.error("reCAPTCHA render error:", error);
     });
+
   }, [auth]);
 
   const onPhoneSubmit = async (data: z.infer<typeof phoneFormSchema>) => {
     setIsLoading(true);
+    if (!auth) {
+        toast({ variant: "destructive", title: "Authentication service not ready." });
+        setIsLoading(false);
+        return;
+    }
     try {
       const appVerifier = window.recaptchaVerifier;
       const result = await signInWithPhoneNumber(auth, data.phone, appVerifier);
@@ -73,12 +90,14 @@ function LoginForm() {
         description: "An OTP has been sent to your phone number.",
       });
     } catch (error: any) {
-      console.error(error);
+      console.error("Phone sign-in error:", error);
       toast({
         variant: "destructive",
         title: "Failed to send OTP",
-        description: error.message || "An unexpected error occurred.",
+        description: "Please check the phone number or try again. Make sure to include the country code.",
       });
+       // Reset reCAPTCHA for the user to try again
+      window.recaptchaVerifier.render().catch(console.error);
     } finally {
       setIsLoading(false);
     }
@@ -108,8 +127,9 @@ function LoginForm() {
   
   const handleAnonymousSignIn = async () => {
     setIsLoading(true);
+    if (!auth) return;
     try {
-      initiateAnonymousSignIn(auth);
+      await initiateAnonymousSignIn(auth);
       toast({
         title: "Login Successful",
         description: "You are being redirected to your dashboard.",
@@ -155,6 +175,7 @@ function LoginForm() {
                   </FormItem>
                 )}
               />
+              <div id="recaptcha-container" className="my-4"></div>
               <Button type="submit" className="w-full" disabled={isLoading}>
                 {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Send OTP
@@ -184,7 +205,6 @@ function LoginForm() {
             </form>
           </Form>
         )}
-        <div id="recaptcha-container"></div>
         <div className="relative my-6">
           <div className="absolute inset-0 flex items-center">
             <span className="w-full border-t" />
@@ -196,7 +216,7 @@ function LoginForm() {
           </div>
         </div>
         <Button variant="secondary" className="w-full" onClick={handleAnonymousSignIn} disabled={isLoading}>
-          {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
           Continue Anonymously
         </Button>
       </CardContent>
