@@ -59,7 +59,7 @@ function LoginForm() {
 
   const phoneForm = useForm<z.infer<typeof phoneFormSchema>>({
     resolver: zodResolver(phoneFormSchema),
-    defaultValues: { phone: '', country: countries[0].code },
+    defaultValues: { phone: '', country: '+1' },
   });
 
   const otpForm = useForm<z.infer<typeof otpFormSchema>>({
@@ -215,7 +215,13 @@ function LoginForm() {
                           </FormControl>
                         </PopoverTrigger>
                         <PopoverContent className="w-[350px] p-0">
-                          <Command>
+                          <Command onValueChange={(value) => {
+                                const selectedCountry = countries.find(c => c.name.toLowerCase() === value.toLowerCase());
+                                if (selectedCountry) {
+                                  phoneForm.setValue("country", selectedCountry.code);
+                                }
+                                setOpen(false);
+                            }}>
                             <CommandInput placeholder="Search country..." />
                             <CommandEmpty>No country found.</CommandEmpty>
                             <CommandGroup className="max-h-[200px] overflow-y-auto">
@@ -223,10 +229,6 @@ function LoginForm() {
                                 <CommandItem
                                   value={country.name}
                                   key={country.code}
-                                  onSelect={() => {
-                                    phoneForm.setValue("country", country.code);
-                                    setOpen(false);
-                                  }}
                                 >
                                   <Check
                                     className={cn(
