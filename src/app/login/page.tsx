@@ -55,7 +55,7 @@ function LoginForm() {
   const [confirmationResult, setConfirmationResult] =
     useState<ConfirmationResult | null>(null);
   const [otpSent, setOtpSent] = useState(false);
-  const [selectedCountry, setSelectedCountry] = useState(countries[0]);
+  const [countryPopoverOpen, setCountryPopoverOpen] = useState(false);
 
   const phoneForm = useForm<z.infer<typeof phoneFormSchema>>({
     resolver: zodResolver(phoneFormSchema),
@@ -193,7 +193,7 @@ function LoginForm() {
                 render={({ field }) => (
                   <FormItem className='flex flex-col'>
                     <FormLabel>Country</FormLabel>
-                     <Popover>
+                     <Popover open={countryPopoverOpen} onOpenChange={setCountryPopoverOpen}>
                         <PopoverTrigger asChild>
                           <FormControl>
                             <Button
@@ -223,7 +223,8 @@ function LoginForm() {
                                   value={country.name}
                                   key={country.code}
                                   onSelect={() => {
-                                    phoneForm.setValue("country", country.code)
+                                    phoneForm.setValue("country", country.code);
+                                    setCountryPopoverOpen(false);
                                   }}
                                 >
                                   <Check
