@@ -27,8 +27,6 @@
       },
       "required": [
         "id",
-        "displayName",
-        "email",
         "phoneNumber"
       ]
     },
@@ -101,7 +99,7 @@
   },
   "auth": {
     "providers": [
-      "password",
+      "phone",
       "anonymous"
     ]
   },
