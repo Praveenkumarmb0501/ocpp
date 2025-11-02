@@ -40,7 +40,7 @@ import { cn } from '@/lib/utils';
 
 const phoneFormSchema = z.object({
   phone: z.string().min(5, { message: 'Please enter a valid phone number.' }),
-  country: z.string(),
+  country: z.string().min(1, { message: 'Please select a country.' }),
 });
 
 const otpFormSchema = z.object({
@@ -55,7 +55,7 @@ function LoginForm() {
   const [confirmationResult, setConfirmationResult] =
     useState<ConfirmationResult | null>(null);
   const [otpSent, setOtpSent] = useState(false);
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(false);
 
   const phoneForm = useForm<z.infer<typeof phoneFormSchema>>({
     resolver: zodResolver(phoneFormSchema),
@@ -71,7 +71,10 @@ function LoginForm() {
     if (!auth) return;
 
     // Delay initialization to ensure the container is in the DOM
+    // and to avoid issues with React strict mode re-mounting.
     const timer = setTimeout(() => {
+      if (!document.getElementById('recaptcha-container')) return;
+
       if (!(window as any).recaptchaVerifier) {
         (window as any).recaptchaVerifier = new RecaptchaVerifier(
           auth,
@@ -80,9 +83,11 @@ function LoginForm() {
             'size': 'invisible',
             'callback': (response: any) => {
               // reCAPTCHA solved, allow signInWithPhoneNumber.
+              console.log("reCAPTCHA solved");
             },
             'expired-callback': () => {
               // Response expired. Ask user to solve reCAPTCHA again.
+               console.log("reCAPTCHA expired, please try again");
             }
           }
         );
@@ -95,7 +100,7 @@ function LoginForm() {
           });
         });
       }
-    }, 100);
+    }, 500); // 500ms delay might feel long, but it's more robust
 
     return () => clearTimeout(timer);
   }, [auth, toast]);
@@ -112,6 +117,9 @@ function LoginForm() {
     }
     try {
       const appVerifier = (window as any).recaptchaVerifier;
+      if (!appVerifier) {
+        throw new Error("reCAPTCHA verifier not initialized.");
+      }
       const fullPhoneNumber = `${data.country}${data.phone}`;
       const result = await signInWithPhoneNumber(
         auth,
@@ -130,9 +138,11 @@ function LoginForm() {
         variant: 'destructive',
         title: 'Failed to send OTP',
         description:
-          error.message || 'Please check the phone number and try again.',
+          error.code === 'auth/invalid-phone-number' 
+          ? 'The phone number is not valid.'
+          : (error.message || 'Please check the number and try again.'),
       });
-      // Reset reCAPTCHA
+      // It might be necessary to reset the verifier on error
       if ((window as any).recaptchaVerifier) {
         (window as any).recaptchaVerifier.render().catch(console.error);
       }
@@ -243,11 +253,8 @@ function LoginForm() {
                                 <CommandItem
                                   value={country.name}
                                   key={country.code}
-                                  onSelect={(currentValue) => {
-                                    const selectedCountry = countries.find(c => c.name.toLowerCase() === currentValue);
-                                    if (selectedCountry) {
-                                      phoneForm.setValue("country", selectedCountry.code);
-                                    }
+                                  onSelect={() => {
+                                    phoneForm.setValue("country", country.code);
                                     setOpen(false);
                                   }}
                                 >
@@ -363,7 +370,7 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      {isClient ? <LoginForm /> : null}
+      {isClient ? <LoginForm /> : <Card className="w-full max-w-md h-[580px] animate-pulse" />}
     </div>
   );
 }
