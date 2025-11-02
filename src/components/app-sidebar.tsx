@@ -1,7 +1,7 @@
 'use client';
 
 import { LayoutDashboard, History, Lightbulb, User, LogOut } from 'lucide-react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 
 import {
@@ -26,6 +26,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { useAuth, useUser } from '@/firebase';
+import { signOut } from 'firebase/auth';
 
 const navItems = [
   { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
@@ -37,6 +39,23 @@ const navItems = [
 export function AppSidebar() {
   const pathname = usePathname();
   const userAvatar = PlaceHolderImages.find((p) => p.id === 'user-avatar');
+  const { user } = useUser();
+  const auth = useAuth();
+  const router = useRouter();
+
+  const handleLogout = async () => {
+    await signOut(auth);
+    router.push('/login');
+  };
+
+  const getInitials = (name?: string | null) => {
+    if (!name) return '??';
+    const names = name.split(' ');
+    if (names.length > 1) {
+      return `${names[0][0]}${names[names.length - 1][0]}`.toUpperCase();
+    }
+    return name.substring(0, 2).toUpperCase();
+  }
 
   return (
     <Sidebar variant="inset" collapsible="icon">
@@ -70,26 +89,26 @@ export function AppSidebar() {
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="w-full justify-start gap-3 p-2 h-auto">
               <Avatar className="h-9 w-9">
-                {userAvatar && <AvatarImage src={userAvatar.imageUrl} data-ai-hint={userAvatar.imageHint} />}
-                <AvatarFallback>UN</AvatarFallback>
+                {user?.photoURL && <AvatarImage src={user.photoURL} />}
+                <AvatarFallback>{getInitials(user?.displayName)}</AvatarFallback>
               </Avatar>
               <div className="text-left group-data-[collapsible=icon]:hidden">
-                <p className="font-medium text-sm">User Name</p>
-                <p className="text-xs text-muted-foreground">user@email.com</p>
+                <p className="font-medium text-sm">{user?.displayName || 'Anonymous'}</p>
+                <p className="text-xs text-muted-foreground">{user?.email || 'No email'}</p>
               </div>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-56 mb-2" side="top" align="start">
             <DropdownMenuLabel className="font-normal">
               <div className="flex flex-col space-y-1">
-                <p className="text-sm font-medium leading-none">User Name</p>
+                <p className="text-sm font-medium leading-none">{user?.displayName || 'Anonymous'}</p>
                 <p className="text-xs leading-none text-muted-foreground">
-                  user@email.com
+                  {user?.email || 'No email provided'}
                 </p>
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>
+            <DropdownMenuItem onClick={handleLogout}>
               <LogOut className="mr-2 h-4 w-4" />
               <span>Log out</span>
             </DropdownMenuItem>

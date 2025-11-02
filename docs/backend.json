@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "UserProfile": {
@@ -10,14 +11,24 @@
           "type": "string",
           "description": "Unique identifier for the user profile."
         },
+        "displayName": {
+          "type": "string",
+          "description": "User's display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "User's email address.",
+          "format": "email"
+        },
         "phoneNumber": {
           "type": "string",
-          "description": "User's phone number.",
-          "format": "string"
+          "description": "User's phone number."
         }
       },
       "required": [
         "id",
+        "displayName",
+        "email",
         "phoneNumber"
       ]
     },
