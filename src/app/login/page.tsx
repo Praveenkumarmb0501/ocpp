@@ -16,21 +16,35 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { Logo } from '@/components/icons/logo';
-import { useAuth, useUser } from '@/firebase';
-import { initiateAnonymousSignIn } from '@/firebase/non-blocking-login';
-import Link from 'next/link';
-import { Loader2 } from 'lucide-react';
-import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
+import { useAuth } from '@/firebase';
+import {
+  RecaptchaVerifier,
+  signInWithPhoneNumber,
+  ConfirmationResult,
+  signInAnonymously,
+} from 'firebase/auth';
+import { Loader2, Check, ChevronsUpDown } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from '@/components/ui/command';
+import { countries } from '@/lib/countries';
+import { cn } from '@/lib/utils';
 
 const phoneFormSchema = z.object({
-  phone: z.string().min(10, { message: "Please enter a valid phone number, including country code (e.g., +1...)." }),
+  phone: z.string().min(5, { message: 'Please enter a valid phone number.' }),
+  country: z.string(),
 });
 
 const otpFormSchema = z.object({
-  otp: z.string().length(6, { message: "OTP must be 6 digits." }),
+  otp: z.string().length(6, { message: 'OTP must be 6 digits.' }),
 });
 
 function LoginForm() {
@@ -38,12 +52,14 @@ function LoginForm() {
   const { toast } = useToast();
   const auth = useAuth();
   const [isLoading, setIsLoading] = useState(false);
-  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
+  const [confirmationResult, setConfirmationResult] =
+    useState<ConfirmationResult | null>(null);
   const [otpSent, setOtpSent] = useState(false);
-  
+  const [selectedCountry, setSelectedCountry] = useState(countries[0]);
+
   const phoneForm = useForm<z.infer<typeof phoneFormSchema>>({
     resolver: zodResolver(phoneFormSchema),
-    defaultValues: { phone: '' },
+    defaultValues: { phone: '', country: countries[0].code },
   });
 
   const otpForm = useForm<z.infer<typeof otpFormSchema>>({
@@ -54,50 +70,54 @@ function LoginForm() {
   useEffect(() => {
     if (!auth) return;
 
-    // Ensure we don't create multiple verifiers
-    if (!window.recaptchaVerifier) {
-      window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-        'size': 'invisible',
-        'callback': (response: any) => {
-          // reCAPTCHA solved, allow signInWithPhoneNumber.
-          // This callback is usually for auto-verification.
+    if (!(window as any).recaptchaVerifier) {
+      (window as any).recaptchaVerifier = new RecaptchaVerifier(
+        auth,
+        'recaptcha-container',
+        {
+          size: 'invisible',
+          callback: (response: any) => {},
         }
-      });
+      );
     }
-    
-    // Render the reCAPTCHA verifier if it's not already rendered
-    // This is crucial for the invisible reCAPTCHA to work properly on first load.
-    window.recaptchaVerifier.render().catch((error) => {
-        console.error("reCAPTCHA render error:", error);
+    (window as any).recaptchaVerifier.render().catch((error: any) => {
+      console.error('reCAPTCHA render error:', error);
     });
-
   }, [auth]);
 
   const onPhoneSubmit = async (data: z.infer<typeof phoneFormSchema>) => {
     setIsLoading(true);
     if (!auth) {
-        toast({ variant: "destructive", title: "Authentication service not ready." });
-        setIsLoading(false);
-        return;
+      toast({
+        variant: 'destructive',
+        title: 'Authentication service not ready.',
+      });
+      setIsLoading(false);
+      return;
     }
     try {
-      const appVerifier = window.recaptchaVerifier;
-      const result = await signInWithPhoneNumber(auth, data.phone, appVerifier);
+      const appVerifier = (window as any).recaptchaVerifier;
+      const fullPhoneNumber = `${data.country}${data.phone}`;
+      const result = await signInWithPhoneNumber(
+        auth,
+        fullPhoneNumber,
+        appVerifier
+      );
       setConfirmationResult(result);
       setOtpSent(true);
       toast({
-        title: "OTP Sent",
-        description: "An OTP has been sent to your phone number.",
+        title: 'OTP Sent',
+        description: `An OTP has been sent to ${fullPhoneNumber}.`,
       });
     } catch (error: any) {
-      console.error("Phone sign-in error:", error);
+      console.error('Phone sign-in error:', error);
       toast({
-        variant: "destructive",
-        title: "Failed to send OTP",
-        description: "Please check the phone number or try again. Make sure to include the country code.",
+        variant: 'destructive',
+        title: 'Failed to send OTP',
+        description:
+          'Please check the phone number or try again. Make sure to include the country code.',
       });
-       // Reset reCAPTCHA for the user to try again
-      window.recaptchaVerifier.render().catch(console.error);
+      (window as any).recaptchaVerifier.render().catch(console.error);
     } finally {
       setIsLoading(false);
     }
@@ -109,38 +129,38 @@ function LoginForm() {
     try {
       await confirmationResult.confirm(data.otp);
       toast({
-        title: "Login Successful",
-        description: "You are being redirected to your dashboard.",
+        title: 'Login Successful',
+        description: 'You are being redirected to your dashboard.',
       });
       router.push('/dashboard');
     } catch (error: any) {
       console.error(error);
       toast({
-        variant: "destructive",
-        title: "Login Failed",
-        description: error.message || "Invalid OTP or an error occurred.",
+        variant: 'destructive',
+        title: 'Login Failed',
+        description: error.message || 'Invalid OTP or an error occurred.',
       });
     } finally {
       setIsLoading(false);
     }
   };
-  
+
   const handleAnonymousSignIn = async () => {
     setIsLoading(true);
     if (!auth) return;
     try {
-      await initiateAnonymousSignIn(auth);
+      await signInAnonymously(auth);
       toast({
-        title: "Login Successful",
-        description: "You are being redirected to your dashboard.",
+        title: 'Login Successful',
+        description: 'You are being redirected to your dashboard.',
       });
       router.push('/dashboard');
     } catch (error: any) {
       console.error(error);
       toast({
-        variant: "destructive",
-        title: "Login Failed",
-        description: "Could not sign in anonymously.",
+        variant: 'destructive',
+        title: 'Login Failed',
+        description: 'Could not sign in anonymously.',
       });
     } finally {
       setIsLoading(false);
@@ -155,13 +175,76 @@ function LoginForm() {
         </div>
         <CardTitle className="text-2xl">Welcome to AmpControl</CardTitle>
         <CardDescription>
-          {otpSent ? 'Enter the OTP sent to your phone' : 'Enter your phone number to sign in or sign up'}
+          {otpSent
+            ? 'Enter the OTP sent to your phone'
+            : 'Select your country and enter your phone number to sign in.'}
         </CardDescription>
       </CardHeader>
       <CardContent>
         {!otpSent ? (
           <Form {...phoneForm}>
-            <form onSubmit={phoneForm.handleSubmit(onPhoneSubmit)} className="space-y-4">
+            <form
+              onSubmit={phoneForm.handleSubmit(onPhoneSubmit)}
+              className="space-y-4"
+            >
+              <FormField
+                control={phoneForm.control}
+                name="country"
+                render={({ field }) => (
+                  <FormItem className='flex flex-col'>
+                    <FormLabel>Country</FormLabel>
+                     <Popover>
+                        <PopoverTrigger asChild>
+                          <FormControl>
+                            <Button
+                              variant="outline"
+                              role="combobox"
+                              className={cn(
+                                "w-full justify-between",
+                                !field.value && "text-muted-foreground"
+                              )}
+                            >
+                              {field.value
+                                ? `${countries.find(
+                                    (country) => country.code === field.value
+                                  )?.name} (${field.value})`
+                                : "Select country"}
+                              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                            </Button>
+                          </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-[350px] p-0">
+                          <Command>
+                            <CommandInput placeholder="Search country..." />
+                            <CommandEmpty>No country found.</CommandEmpty>
+                            <CommandGroup className="max-h-[200px] overflow-y-auto">
+                              {countries.map((country) => (
+                                <CommandItem
+                                  value={country.name}
+                                  key={country.code}
+                                  onSelect={() => {
+                                    phoneForm.setValue("country", country.code)
+                                  }}
+                                >
+                                  <Check
+                                    className={cn(
+                                      "mr-2 h-4 w-4",
+                                      country.code === field.value
+                                        ? "opacity-100"
+                                        : "opacity-0"
+                                    )}
+                                  />
+                                  {country.name} ({country.code})
+                                </CommandItem>
+                              ))}
+                            </CommandGroup>
+                          </Command>
+                        </PopoverContent>
+                      </Popover>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <FormField
                 control={phoneForm.control}
                 name="phone"
@@ -169,7 +252,13 @@ function LoginForm() {
                   <FormItem>
                     <FormLabel>Phone Number</FormLabel>
                     <FormControl>
-                      <Input type="tel" placeholder="+1 123 456 7890" {...field} />
+                       <div className="flex items-center gap-2">
+                        <Input
+                          type="tel"
+                          placeholder="123 456 7890"
+                          {...field}
+                        />
+                      </div>
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -177,14 +266,19 @@ function LoginForm() {
               />
               <div id="recaptcha-container" className="my-4"></div>
               <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {isLoading && (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                )}
                 Send OTP
               </Button>
             </form>
           </Form>
         ) : (
           <Form {...otpForm}>
-            <form onSubmit={otpForm.handleSubmit(onOtpSubmit)} className="space-y-4">
+            <form
+              onSubmit={otpForm.handleSubmit(onOtpSubmit)}
+              className="space-y-4"
+            >
               <FormField
                 control={otpForm.control}
                 name="otp"
@@ -199,7 +293,9 @@ function LoginForm() {
                 )}
               />
               <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {isLoading && (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                )}
                 Sign In
               </Button>
             </form>
@@ -215,15 +311,19 @@ function LoginForm() {
             </span>
           </div>
         </div>
-        <Button variant="secondary" className="w-full" onClick={handleAnonymousSignIn} disabled={isLoading}>
-          {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+        <Button
+          variant="secondary"
+          className="w-full"
+          onClick={handleAnonymousSignIn}
+          disabled={isLoading}
+        >
+          {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Continue Anonymously
         </Button>
       </CardContent>
     </Card>
   );
 }
-
 
 export default function LoginPage() {
   const [isClient, setIsClient] = useState(false);
@@ -239,9 +339,9 @@ export default function LoginPage() {
   );
 }
 
-// Add this to your global types or a specific types file if you have one
 declare global {
   interface Window {
     recaptchaVerifier: RecaptchaVerifier;
+    confirmationResult: ConfirmationResult;
   }
 }
