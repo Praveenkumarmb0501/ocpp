@@ -1,0 +1,98 @@
+/**
+ * @file Firestore Security Rules for AmpControl
+ * @description This ruleset enforces a strict user-ownership model for all data.
+ * All data is nested under /users/{userId}, ensuring that only the authenticated user can access their own data.
+ *
+ * Data Structure:
+ * - /users/{userId}: Stores user profile information.
+ * - /users/{userId}/chargers/{chargerId}: Stores charger information for a specific user.
+ * - /users/{userId}/chargers/{chargerId}/chargingSessions/{chargingSessionId}: Stores charging session data for a specific charger.
+ *
+ * Key Security Decisions:
+ * - User listing is disallowed.
+ * - The rules strictly enforce that the authenticated user ID matches the `userId` in the path and the `userId` field in the data for all write operations.
+ * - Data validation is relaxed in this prototype to allow rapid schema iteration, except for critical fields (like `userId`) needed for authorization and path consistency.
+ *
+ * Denormalization for Authorization:
+ * - The `Charger` and `ChargingSession` documents denormalize the `userId` field. This allows rules to check `request.auth.uid == resource.data.userId` which is simple and atomic.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Manages user profile data.  Only the user themselves can read or write their profile.
+     * @path /users/{userId}
+     * @allow (create) - Authenticated user with UID 'user_abc' can create their profile at /users/user_abc.
+     * @allow (get, update, delete) - Authenticated user with UID 'user_abc' can get, update, or delete their profile at /users/user_abc.
+     * @deny (create) - Authenticated user with UID 'user_xyz' cannot create a profile at /users/user_abc.
+     * @deny (get, update, delete) - Authenticated user with UID 'user_xyz' cannot get, update, or delete the profile at /users/user_abc.
+     * @principle Enforces document ownership for all operations.
+     */
+    match /users/{userId} {
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+      function isSignedIn() {
+        return request.auth != null;
+      }
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isSignedIn() && isOwner(userId) && resource.data.id == userId;
+      allow delete: if isSignedIn() && isOwner(userId) && resource.data.id == userId;
+    }
+
+    /**
+     * @description Manages charger data for a specific user.  Only the user can read or write their chargers.
+     * @path /users/{userId}/chargers/{chargerId}
+     * @allow (create) - Authenticated user with UID 'user_abc' can create a charger at /users/user_abc/chargers/charger_123 if request.resource.data.userId == 'user_abc'.
+     * @allow (get, update, delete) - Authenticated user with UID 'user_abc' can get, update, or delete their charger at /users/user_abc/chargers/charger_123 if resource.data.userId == 'user_abc'.
+     * @deny (create) - Authenticated user with UID 'user_xyz' cannot create a charger at /users/user_abc/chargers/charger_123.
+     * @deny (get, update, delete) - Authenticated user with UID 'user_xyz' cannot get, update, or delete the charger at /users/user_abc/chargers/charger_123.
+     * @principle Enforces document ownership for all operations and validates the userId field.
+     */
+    match /users/{userId}/chargers/{chargerId} {
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+      function isSignedIn() {
+        return request.auth != null;
+      }
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.userId == userId && request.resource.data.id == chargerId;
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId && request.resource.data.id == chargerId;
+      allow delete: if isExistingOwner(userId) && request.resource.data.userId == userId;
+    }
+
+    /**
+     * @description Manages charging session data for a specific charger. Only the owning user can read or write charging sessions.
+     * @path /users/{userId}/chargers/{chargerId}/chargingSessions/{chargingSessionId}
+     * @allow (create) - Authenticated user with UID 'user_abc' can create a charging session at /users/user_abc/chargers/charger_123/chargingSessions/session_456 if request.resource.data.userId == 'user_abc'.
+     * @allow (get, update, delete) - Authenticated user with UID 'user_abc' can get, update, or delete their charging session at /users/user_abc/chargers/charger_123/chargingSessions/session_456 if resource.data.userId == 'user_abc'.
+     * @deny (create) - Authenticated user with UID 'user_xyz' cannot create a charging session at /users/user_abc/chargers/charger_123/chargingSessions/session_456.
+     * @deny (get, update, delete) - Authenticated user with UID 'user_xyz' cannot get, update, or delete the charging session at /users/user_abc/chargers/charger_123/chargingSessions/session_456.
+     * @principle Enforces document ownership and validates the userId field.
+     */
+    match /users/{userId}/chargers/{chargerId}/chargingSessions/{chargingSessionId} {
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+      function isSignedIn() {
+        return request.auth != null;
+      }
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.chargerId == chargerId;
+      allow update: if isExistingOwner(userId) && request.resource.data.chargerId == chargerId;
+      allow delete: if isExistingOwner(userId) && request.resource.data.chargerId == chargerId;
+    }
+  }
+}

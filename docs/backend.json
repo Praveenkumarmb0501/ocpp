@@ -1,0 +1,162 @@
+{
+  "entities": {
+    "UserProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserProfile",
+      "type": "object",
+      "description": "Represents a user profile in the AmpControl application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user profile."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "User's phone number.",
+          "format": "string"
+        }
+      },
+      "required": [
+        "id",
+        "phoneNumber"
+      ]
+    },
+    "Charger": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Charger",
+      "type": "object",
+      "description": "Represents a charger device.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the charger."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to UserProfile. (Relationship: UserProfile 1:N Charger)"
+        },
+        "nickname": {
+          "type": "string",
+          "description": "User-defined nickname for the charger."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "nickname"
+      ]
+    },
+    "ChargingSession": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ChargingSession",
+      "type": "object",
+      "description": "Represents a single charging session.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the charging session."
+        },
+        "chargerId": {
+          "type": "string",
+          "description": "Reference to Charger. (Relationship: Charger 1:N ChargingSession)"
+        },
+        "startTime": {
+          "type": "string",
+          "description": "Timestamp indicating the start time of the charging session.",
+          "format": "date-time"
+        },
+        "endTime": {
+          "type": "string",
+          "description": "Timestamp indicating the end time of the charging session. Null if the session is ongoing.",
+          "format": "date-time"
+        },
+        "energyDelivered": {
+          "type": "number",
+          "description": "Amount of energy delivered during the session in kWh."
+        },
+        "duration": {
+          "type": "number",
+          "description": "Duration of the charging session in minutes."
+        }
+      },
+      "required": [
+        "id",
+        "chargerId",
+        "startTime",
+        "energyDelivered",
+        "duration"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "UserProfile",
+          "schema": {
+            "$ref": "#/backend/entities/UserProfile"
+          },
+          "description": "Stores user profile information. Uses path-based ownership for private data.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/chargers/{chargerId}",
+        "definition": {
+          "entityName": "Charger",
+          "schema": {
+            "$ref": "#/backend/entities/Charger"
+          },
+          "description": "Stores charger information. Includes denormalized 'userId' field for authorization independence (Authorization Strategy A).",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user who owns the charger."
+            },
+            {
+              "name": "chargerId",
+              "description": "The unique identifier for the charger."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/chargers/{chargerId}/chargingSessions/{chargingSessionId}",
+        "definition": {
+          "entityName": "ChargingSession",
+          "schema": {
+            "$ref": "#/backend/entities/ChargingSession"
+          },
+          "description": "Stores charging session information. Includes denormalized 'userId' field for authorization independence (Authorization Strategy A).",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user who owns the charging session."
+            },
+            {
+              "name": "chargerId",
+              "description": "The unique identifier for the charger associated with the charging session."
+            },
+            {
+              "name": "chargingSessionId",
+              "description": "The unique identifier for the charging session."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to ensure Authorization Independence, support QAPs (queries are not filters), and provide clarity for security rules. User profiles, chargers, and charging sessions are stored in separate collections to maintain structural segregation. Path-based ownership is used for chargers and charging sessions, nested under the user's document.  This structure allows for straightforward security rules based on `request.auth.uid` without relying on complex `get()` calls.\n\n**Authorization Independence:** The `Charger` and `ChargingSession` collections are nested under `/users/{userId}`. Therefore authorization is dependent upon the `userId` claim. This is handled by denormalizing this claim to each `Charger` and `ChargingSession` object. This allows rules to check if the `request.auth.uid == resource.data.userId` which is simple and atomic.\n\n**QAPs:** Segregation of data into `users/{userId}/chargers` and `users/{userId}/chargers/{chargerId}/chargingSessions` collections allows for efficient queries within the scope of a user's data. Listing chargers or charging sessions associated with a specific user is directly supported without needing to filter across different user's data. The path-based structure enables rules to securely scope list operations to the authenticated user."
+  }
+}
