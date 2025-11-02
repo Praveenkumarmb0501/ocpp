@@ -70,20 +70,35 @@ function LoginForm() {
   useEffect(() => {
     if (!auth) return;
 
-    if (!(window as any).recaptchaVerifier) {
-      (window as any).recaptchaVerifier = new RecaptchaVerifier(
-        auth,
-        'recaptcha-container',
-        {
-          size: 'invisible',
-          callback: (response: any) => {},
-        }
-      );
-    }
-    (window as any).recaptchaVerifier.render().catch((error: any) => {
-      console.error('reCAPTCHA render error:', error);
-    });
-  }, [auth]);
+    // Delay initialization to ensure the container is in the DOM
+    const timer = setTimeout(() => {
+      if (!(window as any).recaptchaVerifier) {
+        (window as any).recaptchaVerifier = new RecaptchaVerifier(
+          auth,
+          'recaptcha-container',
+          {
+            'size': 'invisible',
+            'callback': (response: any) => {
+              // reCAPTCHA solved, allow signInWithPhoneNumber.
+            },
+            'expired-callback': () => {
+              // Response expired. Ask user to solve reCAPTCHA again.
+            }
+          }
+        );
+        (window as any).recaptchaVerifier.render().catch((error: any) => {
+          console.error("reCAPTCHA render error:", error);
+          toast({
+            variant: "destructive",
+            title: "Could not render reCAPTCHA",
+            description: "Please refresh the page and try again.",
+          });
+        });
+      }
+    }, 100);
+
+    return () => clearTimeout(timer);
+  }, [auth, toast]);
 
   const onPhoneSubmit = async (data: z.infer<typeof phoneFormSchema>) => {
     setIsLoading(true);
@@ -115,9 +130,12 @@ function LoginForm() {
         variant: 'destructive',
         title: 'Failed to send OTP',
         description:
-          'Please check the phone number or try again. Make sure to include the country code.',
+          error.message || 'Please check the phone number and try again.',
       });
-      (window as any).recaptchaVerifier.render().catch(console.error);
+      // Reset reCAPTCHA
+      if ((window as any).recaptchaVerifier) {
+        (window as any).recaptchaVerifier.render().catch(console.error);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -217,7 +235,7 @@ function LoginForm() {
                           </FormControl>
                         </PopoverTrigger>
                         <PopoverContent className="w-[350px] p-0">
-                          <Command>
+                           <Command>
                             <CommandInput placeholder="Search country..." />
                             <CommandEmpty>No country found.</CommandEmpty>
                             <CommandGroup className="max-h-[200px] overflow-y-auto">
@@ -275,7 +293,7 @@ function LoginForm() {
                   </FormItem>
                 )}
               />
-              <div id="recaptcha-container" className="my-4"></div>
+              <div id="recaptcha-container"></div>
               <Button type="submit" className="w-full" disabled={isLoading}>
                 {isLoading && (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
