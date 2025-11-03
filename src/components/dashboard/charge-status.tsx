@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Zap } from 'lucide-react';
 
 type ChargeStatusProps = {
@@ -9,11 +9,11 @@ type ChargeStatusProps = {
 
 export function ChargeStatus({ isCharging }: ChargeStatusProps) {
   const [battery, setBattery] = useState(0);
+  const notificationIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
+  // Effect for handling battery percentage simulation
   useEffect(() => {
     if (!isCharging) {
-      // If we stop charging, we want to stop the battery increase.
-      // We can also have it slowly decrease if we want.
       return;
     }
     // Set a random starting point when charging begins or component mounts
@@ -24,16 +24,56 @@ export function ChargeStatus({ isCharging }: ChargeStatusProps) {
     
     const interval = setInterval(() => {
         setBattery(prev => (prev >= 100 ? 100 : prev + 1));
-      }, 60000);
+      }, 60000); // 1% per minute
       
     return () => clearInterval(interval);
+  }, [isCharging, battery]);
+
+  // Effect for handling notifications
+  useEffect(() => {
+    if (isCharging && battery > 0 && battery < 100) {
+      // Request permission when charging starts
+      if (Notification.permission !== 'granted') {
+        Notification.requestPermission();
+      }
+
+      // Clear any existing interval
+      if (notificationIntervalRef.current) {
+        clearInterval(notificationIntervalRef.current);
+      }
+
+      // Set up the notification interval
+      notificationIntervalRef.current = setInterval(() => {
+        if (Notification.permission === 'granted') {
+          const progress = Math.floor(battery);
+          const notification = new Notification('Charging Update', {
+            body: `Your vehicle is now at ${progress}% charge.`,
+            icon: '/favicon.ico', // Optional: you can add an icon
+            silent: true, // To make it less intrusive
+          });
+        }
+      }, 600000); // 10 minutes
+
+    } else {
+      // If not charging or charge is complete, clear the interval
+      if (notificationIntervalRef.current) {
+        clearInterval(notificationIntervalRef.current);
+        notificationIntervalRef.current = null;
+      }
+    }
+
+    // Cleanup on component unmount
+    return () => {
+      if (notificationIntervalRef.current) {
+        clearInterval(notificationIntervalRef.current);
+      }
+    };
   }, [isCharging, battery]);
 
   useEffect(() => {
     // Reset battery if charging stops
     if(!isCharging) {
-        // You can decide what happens when charging stops. Here it stays at the current level.
-        // If you want it to reset, you could use setBattery(0)
+        // Stays at the current level when stopped.
     } else {
         // If charging starts and battery is 100 or 0, reset it to a baseline
         if(battery >= 100 || battery === 0) {
