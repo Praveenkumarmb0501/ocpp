@@ -62,16 +62,19 @@ const prompt = ai.definePrompt({
   name: 'suggestChargingSchedulePrompt',
   input: {schema: ChargingScheduleInputSchema},
   output: {schema: ChargingScheduleOutputSchema},
-  prompt: `You are an AI assistant specializing in optimizing electric vehicle charging schedules. Analyze the user\'s charging history and preferences to suggest a charging schedule that saves them money and maximizes battery life.
+  prompt: `You are an AI assistant specializing in optimizing electric vehicle charging schedules. 
+Your goal is to analyze the user's charging history, their current vehicle state, and their preferences to suggest a charging schedule that saves them money and maximizes battery life.
 
-Charging History: {{{chargingHistory}}}
-Current Battery Percentage: {{{currentBatteryPercentage}}}
-Preferred Charge Level: {{{preferredChargeLevel}}}
-Cost of energy: {{{energyCost}}}
+Analyze the following data:
+- Charging History: {{{chargingHistory}}}
+- Current Battery Percentage: {{{currentBatteryPercentage}}}%
+- User's Preferred Charge Level: {{{preferredChargeLevel}}}%
+- Local Energy Cost: {{{energyCost}}}
 
-Based on this information, provide a suggested charging schedule, estimate the cost savings, and explain the benefits to battery life.
-
-Output the schedule in a concise format that the user can easily understand.
+Based on this information, provide the following:
+1.  A suggested charging schedule in a clear, concise format (e.g., "Start charging at 11:00 PM for 3 hours and 30 minutes.").
+2.  An estimate of the potential cost savings compared to their typical charging habits.
+3.  A brief explanation of how this schedule benefits the vehicle's battery longevity.
 `,
 });
 
