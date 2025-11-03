@@ -99,7 +99,7 @@
   },
   "auth": {
     "providers": [
-      "email",
+      "phone",
       "anonymous"
     ]
   },
