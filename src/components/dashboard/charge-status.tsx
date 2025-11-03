@@ -24,7 +24,7 @@ export function ChargeStatus({ isCharging }: ChargeStatusProps) {
     
     const interval = setInterval(() => {
         setBattery(prev => (prev >= 100 ? 100 : prev + 1));
-      }, 3000);
+      }, 60000);
       
     return () => clearInterval(interval);
   }, [isCharging, battery]);
