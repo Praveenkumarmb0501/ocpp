@@ -22,6 +22,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Loader2, Wand2, DollarSign, Battery, MapPin } from 'lucide-react';
+import { LocationInput } from './location-input';
 
 const suggestionFormSchema = z.object({
   currentBatteryPercentage: z.coerce.number().min(0).max(100),
@@ -118,9 +119,10 @@ export function SuggestionClient() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Start Location</FormLabel>
-                    <FormControl>
-                      <Input placeholder="e.g., San Francisco, CA" {...field} />
-                    </FormControl>
+                    <LocationInput
+                      field={field}
+                      placeholder="e.g., San Francisco, CA"
+                    />
                     <FormMessage />
                   </FormItem>
                 )}
@@ -131,9 +133,10 @@ export function SuggestionClient() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>End Location</FormLabel>
-                    <FormControl>
-                      <Input placeholder="e.g., Los Angeles, CA" {...field} />
-                    </FormControl>
+                    <LocationInput
+                      field={field}
+                      placeholder="e.g., Los Angeles, CA"
+                    />
                     <FormDescription>Let the AI calculate charge needed for your trip.</FormDescription>
                     <FormMessage />
                   </FormItem>
