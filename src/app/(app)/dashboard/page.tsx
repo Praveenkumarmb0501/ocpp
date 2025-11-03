@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { ChargeStatus } from '@/components/dashboard/charge-status';
 import { ChargeMetrics } from '@/components/dashboard/charge-metrics';
 import { ChargeControls } from '@/components/dashboard/charge-controls';
@@ -20,10 +21,14 @@ export default function DashboardPage() {
             Monitor and control your EV charging in real-time.
           </p>
         </div>
-        <Button variant="outline" size="icon">
-          <Bell className="h-5 w-5" />
-          <span className="sr-only">Notifications</span>
-        </Button>
+        <Link href="/notifications" passHref>
+          <Button variant="outline" size="icon" asChild>
+            <a>
+              <Bell className="h-5 w-5" />
+              <span className="sr-only">Notifications</span>
+            </a>
+          </Button>
+        </Link>
       </div>
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-5">
         <Card className="lg:col-span-3">

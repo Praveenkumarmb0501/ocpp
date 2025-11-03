@@ -1,6 +1,6 @@
 'use client';
 
-import { LayoutDashboard, History, Lightbulb, User, LogOut } from 'lucide-react';
+import { LayoutDashboard, History, Lightbulb, User, LogOut, Bell } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 
@@ -33,6 +33,7 @@ const navItems = [
   { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { href: '/history', icon: History, label: 'Session History' },
   { href: '/suggestions', icon: Lightbulb, label: 'AI Suggestions' },
+  { href: '/notifications', icon: Bell, label: 'Notifications' },
   { href: '/profile', icon: User, label: 'Profile' },
 ];
 
@@ -44,6 +45,7 @@ export function AppSidebar() {
   const router = useRouter();
 
   const handleLogout = async () => {
+    if (!auth) return;
     await signOut(auth);
     router.push('/login');
   };
@@ -61,7 +63,7 @@ export function AppSidebar() {
     <Sidebar variant="inset" collapsible="icon">
       <SidebarHeader className="p-2 justify-between flex items-center">
           <div className="flex items-center gap-2">
-            <Logo className="w-7 h-7 text-primary" />
+            <Logo className="w-8 h-8 text-primary" />
             <span className="font-semibold text-xl">AmpControl</span>
           </div>
           <SidebarTrigger className="hidden md:flex" />
