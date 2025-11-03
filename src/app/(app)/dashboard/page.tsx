@@ -16,17 +16,14 @@ export default function DashboardPage() {
     <div className="flex flex-col gap-6">
       <div className="flex justify-between items-start">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
           <p className="text-muted-foreground">
             Monitor and control your EV charging in real-time.
           </p>
         </div>
-        <Link href="/notifications" passHref>
-          <Button variant="outline" size="icon" asChild>
-            <a>
-              <Bell className="h-5 w-5" />
-              <span className="sr-only">Notifications</span>
-            </a>
+        <Link href="/notifications">
+          <Button variant="outline" size="icon">
+            <Bell className="h-5 w-5" />
+            <span className="sr-only">Notifications</span>
           </Button>
         </Link>
       </div>
