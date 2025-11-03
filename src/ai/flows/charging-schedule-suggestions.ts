@@ -30,6 +30,12 @@ const ChargingScheduleInputSchema = z.object({
     .describe(
       'The cost of energy in cents per KWh.'
     ),
+  startLocation: z
+    .string()
+    .describe('The starting location for a potential trip.'),
+  endLocation: z
+    .string()
+    .describe('The ending location for a potential trip.'),
 });
 export type ChargingScheduleInput = z.infer<typeof ChargingScheduleInputSchema>;
 
@@ -49,6 +55,11 @@ const ChargingScheduleOutputSchema = z.object({
     .describe(
       'An explanation of the benefits to battery life of following the suggested charging schedule.'
     ),
+  estimatedChargeForTrip: z
+    .string()
+    .describe(
+      'The estimated battery percentage needed to travel between the start and end locations. Should be returned only if both locations are provided.'
+    ),
 });
 export type ChargingScheduleOutput = z.infer<typeof ChargingScheduleOutputSchema>;
 
@@ -62,19 +73,22 @@ const prompt = ai.definePrompt({
   name: 'suggestChargingSchedulePrompt',
   input: {schema: ChargingScheduleInputSchema},
   output: {schema: ChargingScheduleOutputSchema},
-  prompt: `You are an AI assistant specializing in optimizing electric vehicle charging schedules. 
-Your goal is to analyze the user's charging history, their current vehicle state, and their preferences to suggest a charging schedule that saves them money and maximizes battery life.
+  prompt: `You are an AI assistant specializing in optimizing electric vehicle charging schedules.
+Your goal is to analyze the user's charging history, their current vehicle state, preferences, and travel plans to provide a comprehensive charging recommendation.
 
 Analyze the following data:
 - Charging History: {{{chargingHistory}}}
 - Current Battery Percentage: {{{currentBatteryPercentage}}}%
 - User's Preferred Charge Level: {{{preferredChargeLevel}}}%
 - Local Energy Cost: {{{energyCost}}}
+- Trip Start Location: {{{startLocation}}}
+- Trip End Location: {{{endLocation}}}
 
 Based on this information, provide the following:
 1.  A suggested charging schedule in a clear, concise format (e.g., "Start charging at 11:00 PM for 3 hours and 30 minutes.").
 2.  An estimate of the potential cost savings compared to their typical charging habits.
 3.  A brief explanation of how this schedule benefits the vehicle's battery longevity.
+4.  If both a start and end location are provided, calculate and return the estimated battery percentage required for the trip. If not, leave this field blank. Assume an average EV efficiency of 4 miles/kWh.
 `,
 });
 

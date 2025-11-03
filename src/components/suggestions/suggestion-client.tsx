@@ -21,12 +21,14 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Loader2, Wand2, DollarSign, Battery } from 'lucide-react';
+import { Loader2, Wand2, DollarSign, Battery, MapPin } from 'lucide-react';
 
 const suggestionFormSchema = z.object({
   currentBatteryPercentage: z.coerce.number().min(0).max(100),
   preferredChargeLevel: z.coerce.number().min(1).max(100),
   energyCost: z.string().min(1, { message: 'Energy cost is required.' }),
+  startLocation: z.string().optional(),
+  endLocation: z.string().optional(),
 });
 
 type SuggestionFormValues = z.infer<typeof suggestionFormSchema>;
@@ -42,6 +44,8 @@ export function SuggestionClient() {
       currentBatteryPercentage: 20,
       preferredChargeLevel: 80,
       energyCost: '12 cents per kWh',
+      startLocation: '',
+      endLocation: '',
     },
   });
 
@@ -52,6 +56,8 @@ export function SuggestionClient() {
 
     const input: ChargingScheduleInput = {
       ...data,
+      startLocation: data.startLocation || '',
+      endLocation: data.endLocation || '',
       chargingHistory: `
         - 2024-07-28, 01:00 AM, 30.2 kWh, 4h 15m
         - 2024-07-26, 11:30 PM, 18.0 kWh, 2h 30m
@@ -106,6 +112,33 @@ export function SuggestionClient() {
                   </FormItem>
                 )}
               />
+               <FormField
+                control={form.control}
+                name="startLocation"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Start Location</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g., San Francisco, CA" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="endLocation"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>End Location</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g., Los Angeles, CA" {...field} />
+                    </FormControl>
+                    <FormDescription>Let the AI calculate charge needed for your trip.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <FormField
                 control={form.control}
                 name="energyCost"
@@ -151,6 +184,16 @@ export function SuggestionClient() {
         {error && <p className="text-destructive">{error}</p>}
         {suggestion ? (
           <div className="space-y-4 animate-in fade-in-50">
+            {suggestion.estimatedChargeForTrip && (
+                 <Card>
+                 <CardHeader>
+                   <CardTitle className="flex items-center gap-2"><MapPin className="text-[hsl(var(--chart-4))]"/> Trip Estimate</CardTitle>
+                 </CardHeader>
+                 <CardContent>
+                   <p className="text-lg">{suggestion.estimatedChargeForTrip}</p>
+                 </CardContent>
+               </Card>
+            )}
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2"><Wand2 className="text-primary"/> Suggested Schedule</CardTitle>
