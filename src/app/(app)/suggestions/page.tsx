@@ -1,3 +1,5 @@
+'use client';
+
 import { SuggestionClient } from '@/components/suggestions/suggestion-client';
 
 export default function SuggestionsPage() {
