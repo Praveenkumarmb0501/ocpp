@@ -6,7 +6,7 @@ import { FirebaseClientProvider } from '@/firebase';
 import { GoogleMapsLoader } from '@/components/google-maps-loader';
 
 export const metadata: Metadata = {
-  title: 'AmpControl',
+  title: 'WattSync',
   description: 'Smart EV Charging Companion',
 };
 

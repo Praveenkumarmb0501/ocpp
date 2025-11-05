@@ -192,7 +192,7 @@ export default function LoginPage() {
           <div className="flex justify-center items-center mb-4">
             <Logo className="w-10 h-10 text-primary" />
           </div>
-          <CardTitle className="text-2xl">Welcome to AmpControl</CardTitle>
+          <CardTitle className="text-2xl">Welcome to WattSync</CardTitle>
           <CardDescription>
             {confirmationResult
               ? 'Enter the OTP sent to your phone.'

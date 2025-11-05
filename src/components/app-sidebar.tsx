@@ -64,7 +64,7 @@ export function AppSidebar() {
       <SidebarHeader className="p-2 justify-between flex items-center">
           <div className="flex items-center gap-2">
             <Logo className="w-8 h-8 text-primary" />
-            <span className="font-semibold text-xl">AmpControl</span>
+            <span className="font-semibold text-xl">WattSync</span>
           </div>
           <SidebarTrigger className="hidden md:flex" />
       </SidebarHeader>

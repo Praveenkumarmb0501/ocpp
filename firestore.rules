@@ -1,5 +1,5 @@
 /**
- * @file Firestore Security Rules for AmpControl
+ * @file Firestore Security Rules for WattSync
  * @description This ruleset enforces a strict user-ownership model for all data.
  * All data is nested under /users/{userId}, ensuring that only the authenticated user can access their own data.
  *
